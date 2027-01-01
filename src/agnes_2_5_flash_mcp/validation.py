@@ -45,6 +45,17 @@ def validate_image(
                 raise ValueError("images: each entry must be a non-empty URL or Data URI string")
 
 
+def _validate_video_media(name: str, values: list[str] | None, limit: int) -> None:
+    if values is None:
+        return
+    if not isinstance(values, list):
+        raise ValueError(f"{name} must be a list when provided")
+    if len(values) > limit:
+        raise ValueError(f"{name} length must not exceed {limit}")
+    if any(not isinstance(value, str) or not value.strip() for value in values):
+        raise ValueError(f"{name}: each entry must be a non-empty string")
+
+
 def validate_video(
     mode: str,
     seconds: str,
@@ -65,6 +76,12 @@ def validate_video(
     if aspect_ratio not in VIDEO_ASPECT_RATIOS:
         raise ValueError(f"aspect_ratio must be one of {list(VIDEO_ASPECT_RATIOS)}, got {aspect_ratio!r}")
 
+    for name, frame in (("first_frame", first_frame), ("last_frame", last_frame)):
+        if frame is not None and (not isinstance(frame, str) or (frame and not frame.strip())):
+            raise ValueError(f"{name} must be a non-blank string when provided")
+    _validate_video_media("images", images, 5)
+    _validate_video_media("audios", audios, 3)
+
     has_first = bool(first_frame and first_frame.strip())
     has_last = bool(last_frame and last_frame.strip())
     has_images = bool(images)
@@ -73,11 +90,6 @@ def validate_video(
 
     if has_videos:
         raise ValueError("videos is not supported")  # exact Flash error text
-    if images is not None and len(images) > 5:
-        raise ValueError("images length must not exceed 5")  # exact Flash error text
-    if audios is not None and len(audios) > 3:
-        raise ValueError("audios length must not exceed 3")  # exact Flash error text
-
     if mode == "text":
         if has_first or has_last or has_images or has_audios or has_videos:
             raise ValueError('mode="text" forbids first_frame/last_frame/images/audios/videos')
